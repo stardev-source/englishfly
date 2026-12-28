@@ -154,7 +154,7 @@ function Home({ onOpen }) {
       <div className="list">
         {LEVELS.map((l) => (
           <button key={l.id} className="item" onClick={() => onOpen(l.id)}>
-            <span>🌸 {l.name}</span>
+            <span>{l.name}</span>
             <span className="muted">
               {l.tests.length ? `${l.tests.length} sections` : 'Coming soon'}
             </span>
