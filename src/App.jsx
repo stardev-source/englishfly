@@ -10,6 +10,7 @@ import {
 import { submitResult, flushPending } from './results.js';
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const CEFR = { beginner: 'A1', elementary: 'A2', 'pre-intermediate': 'B1' };
 
 function formatTime(total) {
   const h = Math.floor(total / 3600);
@@ -131,35 +132,69 @@ export default function App() {
     );
   }
   return (
-    <Shell>
+    <Shell bare>
       <Home onOpen={(levelId) => setView({ page: 'level', levelId })} />
     </Shell>
   );
 }
 
-function Shell({ children }) {
+function Shell({ children, bare = false }) {
   return (
-    <div className="page">
-      <header className="brand">EnglishFly</header>
-      <main className="card">{children}</main>
+    <div className={bare ? 'page wide' : 'page'}>
+      <header className="brand-bar">
+        <span className="brand">EnglishFly</span>
+        <span className="brand-note">English level tests</span>
+      </header>
+      {bare ? <main>{children}</main> : <main className="card">{children}</main>}
     </div>
+  );
+}
+
+function FlightPath() {
+  return (
+    <svg className="flight" viewBox="0 0 520 260" aria-hidden="true">
+      <path
+        id="route"
+        className="flight-route"
+        d="M30 220 C 140 220, 150 120, 250 130 S 400 40, 490 40"
+      />
+      <g className="flight-stop" transform="translate(30 220)"><circle r="16" /><text y="5">A1</text></g>
+      <g className="flight-stop" transform="translate(250 130)"><circle r="16" /><text y="5">A2</text></g>
+      <g className="flight-stop" transform="translate(490 40)"><circle r="16" /><text y="5">B1</text></g>
+      <g className="flight-plane">
+        <path d="M-14 -9 L16 0 L-14 9 L-8 0 Z" />
+      </g>
+    </svg>
   );
 }
 
 function Home({ onOpen }) {
   return (
     <>
-      <h1>English Tests</h1>
-      <p className="muted">Choose your level</p>
-      <div className="list">
-        {LEVELS.map((l) => (
-          <button key={l.id} className="item" onClick={() => onOpen(l.id)}>
-            <span>🌸 {l.name}</span>
-            <span className="muted">
-              {l.tests.length ? `${l.tests.length} sections` : 'Coming soon'}
-            </span>
-          </button>
-        ))}
+      <section className="hero">
+        <div className="hero-text">
+          <h1 className="hero-title">Choose your level and take off.</h1>
+          <p className="hero-lead">
+            Timed English tests from Beginner to Pre-Intermediate. Finish a test and see every answer you got
+            right and wrong.
+          </p>
+        </div>
+        <FlightPath />
+      </section>
+      <div className="levels">
+        {LEVELS.map((l) => {
+          const questions = l.tests.reduce((n, t) => n + t.questions.length, 0);
+          return (
+            <button key={l.id} className="level" onClick={() => onOpen(l.id)}>
+              <span className="stamp">{CEFR[l.id] || l.name.slice(0, 2)}</span>
+              <span className="level-name">{l.name}</span>
+              <span className="level-meta">
+                {l.tests.length ? `${l.tests.length} tests, ${questions} questions` : 'Coming soon'}
+              </span>
+              <span className="level-go">Open level</span>
+            </button>
+          );
+        })}
       </div>
     </>
   );
@@ -171,15 +206,22 @@ function LevelPage({ level, onBack, onOpen }) {
       <button className="link" onClick={onBack}>
         ← Back
       </button>
-      <h1>{level.name}</h1>
+      <div className="level-head">
+        <span className="stamp">{CEFR[level.id] || level.name.slice(0, 2)}</span>
+        <div>
+          <h1>{level.name}</h1>
+          <p className="muted">Pick a test. You can take any test in any order.</p>
+        </div>
+      </div>
       {level.tests.length === 0 ? (
         <p className="muted">Tests for this level are coming soon.</p>
       ) : (
-        <div className="list">
+        <div className="tests">
           {level.tests.map((t) => (
-            <button key={t.id} className="item" onClick={() => onOpen(t.id)}>
-              <span>{t.title}</span>
-              <span className="muted">{t.questions.length} questions</span>
+            <button key={t.id} className="test-tile" onClick={() => onOpen(t.id)}>
+              <span className="test-num">{t.title.split(' ').pop()}</span>
+              <span className="test-title">{t.title}</span>
+              <span className="muted small">{t.questions.length} questions</span>
             </button>
           ))}
         </div>
@@ -208,6 +250,8 @@ function Intro({ test, onBack, onStart }) {
       <button className="link" onClick={onBack}>
         ← Back
       </button>
+      <div className="intro">
+      <div className="intro-info">
       <h1>{test.title}</h1>
       <div className="stats">
         <div>
@@ -223,6 +267,9 @@ function Intro({ test, onBack, onStart }) {
         The time limit applies to the whole test. You can move freely between questions and change your answers
         until you finish. Refreshing the page will not restart the timer.
       </p>
+      </div>
+      <div className="intro-form">
+      <p className="form-title">Your details</p>
       <label className="field">
         Full name
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ali Valiyev" />
@@ -235,6 +282,8 @@ function Intro({ test, onBack, onStart }) {
       <button className="primary" onClick={start}>
         Start test
       </button>
+      </div>
+      </div>
     </>
   );
 }
@@ -273,13 +322,15 @@ function Runner({ session, update, finish }) {
   };
 
   return (
-    <div className="page">
+    <div className="page wide runner-page">
       <div className="topbar">
-        <span>
-          {test.title} · {session.current + 1}/{qs.length}
+        <span className="topbar-title">
+          {test.title} <span className="topbar-count">Question {session.current + 1} of {qs.length}</span>
         </span>
         <span className={`timer ${remaining <= 60 ? 'danger' : ''}`}>⏱ {formatTime(remaining)}</span>
+        <span className="progress" style={{ '--p': `${(answeredCount / qs.length) * 100}%` }} />
       </div>
+      <div className="runner">
       <main className="card">
         <p className="section">{q.section}</p>
         <p className="muted small">{q.instruction}</p>
@@ -310,6 +361,11 @@ function Runner({ session, update, finish }) {
             Next →
           </button>
         </div>
+      </main>
+      <aside className="sidebar">
+        <p className="side-title">
+          Answered <b>{answeredCount}</b> of {qs.length}
+        </p>
         <div className="grid">
           {qs.map((x, i) => (
             <button
@@ -326,7 +382,8 @@ function Runner({ session, update, finish }) {
         <button className="finish" onClick={confirmFinish}>
           Finish test ({answeredCount}/{qs.length})
         </button>
-      </main>
+      </aside>
+      </div>
     </div>
   );
 }
@@ -345,11 +402,20 @@ function Review({ session, onExit }) {
 
   return (
     <div className="page">
-      <header className="brand">EnglishFly</header>
+      <header className="brand-bar">
+        <span className="brand">EnglishFly</span>
+        <span className="brand-note">English level tests</span>
+      </header>
       <main className="card">
-        <h1>
-          {r.testTitle}: {r.percent}%
-        </h1>
+        <div className="score">
+        <div className="postmark" style={{ '--p': `${r.percent}%` }}>
+          <div className="postmark-inner">
+            <b>{r.percent}%</b>
+            <span>{r.correct} of {r.total}</span>
+          </div>
+        </div>
+        <div className="score-info">
+        <h1>{r.testTitle}</h1>
         <table className="table">
           <tbody>
             <tr><td>Total questions</td><td>{r.total}</td></tr>
@@ -360,6 +426,8 @@ function Review({ session, onExit }) {
             <tr><td>Score</td><td><b>{r.percent}%</b></td></tr>
           </tbody>
         </table>
+        </div>
+        </div>
 
         <div className="filters">
           {[
